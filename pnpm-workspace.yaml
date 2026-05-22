@@ -1,0 +1,11 @@
+packages:
+  - "server"
+  - "client"
+  - "shared"
+allowBuilds:
+  esbuild: true
+  prisma: true
+  "@prisma/engines": true
+  "@prisma/client": true
+minimumReleaseAgeExclude:
+  - '@anthropic-ai/sdk@0.98.0'

@@ -1,0 +1,139 @@
+// Prisma schema for AI Logistics OS
+// NOTE: provider is sqlite for local dev. Switch to "postgresql" + a real DATABASE_URL
+// for any non-local environment. Schema avoids SQLite-only types so the migration
+// strategy ports cleanly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Customer {
+  id               String     @id @default(cuid())
+  name             String
+  phone            String
+  email            String
+  isVip            Boolean    @default(false)
+  paypalCaptureId  String?
+  createdAt        DateTime   @default(now())
+
+  shipments        Shipment[]
+}
+
+model Vehicle {
+  id              String     @id @default(cuid())
+  label           String
+  status          String     // VehicleStatus enum value
+  currentLat      Float
+  currentLng      Float
+  speedKph        Float      @default(0)
+  routePolyline   String?
+  routeProgress   Float      @default(0)
+  updatedAt       DateTime   @updatedAt
+
+  shipments       Shipment[]
+}
+
+model Shipment {
+  id            String      @id @default(cuid())
+  customerId    String
+  vehicleId     String
+  customer      Customer    @relation(fields: [customerId], references: [id])
+  vehicle       Vehicle     @relation(fields: [vehicleId], references: [id])
+
+  originLat     Float
+  originLng     Float
+  destLat       Float
+  destLng       Float
+
+  status        String      // ShipmentStatus enum value
+  createdAt     DateTime    @default(now())
+  slaDeadline   DateTime
+  currentEta    DateTime?
+
+  riskScore     Float       @default(0)
+  anomalyScore  Float       @default(0)
+  refundStatus  String      @default("none") // RefundStatus enum value
+
+  // Original payment capture id used by refund flow (sandbox/live PayPal).
+  paypalCaptureId String?
+
+  incidents     Incident[]
+  decisions     Decision[]
+  payments      Payment[]
+  approvals     Approval[]
+
+  @@index([status])
+  @@index([slaDeadline])
+}
+
+model Incident {
+  id          String    @id @default(cuid())
+  shipmentId  String
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id])
+  type        String    // IncidentType enum value
+  severity    Float     // 0..1
+  detectedAt  DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([shipmentId])
+}
+
+// Append-only audit log. Application code must never UPDATE or DELETE rows here.
+model Decision {
+  id              String   @id @default(cuid())
+  shipmentId      String
+  shipment        Shipment @relation(fields: [shipmentId], references: [id])
+  createdAt       DateTime @default(now())
+  trigger         String   // DecisionTrigger enum value
+  ruleId          String
+  inputsSnapshot  String   // JSON (Prisma SQLite has no native Json; using TEXT)
+  actionsTaken    String   // JSON
+  apiResults      String   // JSON
+  dryRun          Boolean  @default(true)
+
+  @@index([shipmentId])
+  @@index([createdAt])
+}
+
+// Operator approval queue. Created when:
+//   - a refund exceeds REFUND_AUTO_APPROVE_LIMIT_USD (category=refund), OR
+//   - an anomaly_high rule fires (category=lost_package).
+// Approve/reject is a human action; approving a refund triggers the actual PayPal call.
+model Approval {
+  id              String    @id @default(cuid())
+  shipmentId      String
+  shipment        Shipment  @relation(fields: [shipmentId], references: [id])
+  category        String    // "refund" | "lost_package"
+  reason          String
+  amountUsd       Float?
+  idempotencyKey  String?   // populated for refund category; used when executing
+  status          String    @default("pending") // pending | approved | rejected | executed
+  createdAt       DateTime  @default(now())
+  resolvedAt      DateTime?
+  resolvedBy      String?
+
+  @@index([status])
+  @@index([shipmentId])
+}
+
+model Payment {
+  id             String   @id @default(cuid())
+  shipmentId     String
+  shipment       Shipment @relation(fields: [shipmentId], references: [id])
+  kind           String   // PaymentKind enum value: "payment" | "refund"
+  amount         Float
+  currency       String   @default("USD")
+  idempotencyKey String   @unique
+  providerTxnId  String?
+  status         String   // PaymentStatus enum value
+  reason         String?
+  createdAt      DateTime @default(now())
+
+  @@index([shipmentId])
+  @@index([createdAt])
+}
