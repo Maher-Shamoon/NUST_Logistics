@@ -57,8 +57,8 @@ client/.vite/
 # ── Local-only scripts and exports ────────────────────────
 *.tmp
 *.bak
-# Claude Code session exports (e.g. 2026-05-22-...this-session-is-being-continued...txt)
+# Dated local text exports
 [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.txt
 
 # Local tool settings (can contain API keys)
-.claude/settings.local.json
+.*/settings.local.json
