@@ -1,5 +1,11 @@
 # AI Logistics Operating System (MVP)
 
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?logo=socketdotio&logoColor=white)
+
 An agentic control tower that monitors a simulated fleet, predicts delays, reroutes
 vehicles, notifies customers/ops, and processes SLA-based refunds — with real
 integrations (Google Maps, Slack, Twilio, PayPal) and a **deterministic, auditable**
@@ -102,11 +108,11 @@ Real money is at stake, so every protection from §7 of the spec is implemented:
 - **Dry-run by default** — `AGENT_DRY_RUN=true` skips every external call.
 - **Idempotency** — refund key = `sla:<shipmentId>:<slaDeadlineMs>`. Payment table
   has a `UNIQUE` constraint; duplicate attempts log `skipped_idempotent`.
-- **Caps** — `REFUND_MAX_PERCENT` per shipment, `REFUND_MAX_USD` per refund.
-- **Daily circuit breaker** — `REFUND_DAILY_CAP` refunds/day across the system.
+- **Caps** — refund percentage set by the policy in `engine/config.ts` (20% or 50%), capped at `REFUND_MAX_PER_SHIPMENT_USD`.
+- **Daily circuit breaker** — `REFUND_DAILY_CIRCUIT_BREAKER` refunds/day across the system.
   When tripped, further refunds route to the approval queue (`queued_circuit_breaker`)
   and a Slack ops alert fires.
-- **Approval threshold** — refunds above `REFUND_AUTO_APPROVE_LIMIT` route to the
+- **Approval threshold** — refunds above `REFUND_AUTO_APPROVE_LIMIT_USD` route to the
   operator approval queue instead of auto-executing.
 - **Full audit** — every attempt, success, failure, and skip lives in `Decision.apiResults`.
 
@@ -118,10 +124,9 @@ See `.env.example` for the full set. Notable ones:
 | ----------------------------- | ------------- | ------------------------------------------------ |
 | `AGENT_DRY_RUN`               | `true`        | When `true`, no external API calls are made      |
 | `PAYPAL_ENV`                  | `sandbox`     | `sandbox` or `live` (live emits a startup warn)  |
-| `REFUND_AUTO_APPROVE_LIMIT`   | `25`          | Refunds above this $ amount need human approval  |
-| `REFUND_MAX_PERCENT`          | `50`          | Hard cap per shipment                            |
-| `REFUND_MAX_USD`              | `200`         | Hard cap per refund                              |
-| `REFUND_DAILY_CAP`            | `20`          | Daily circuit breaker                            |
+| `REFUND_AUTO_APPROVE_LIMIT_USD` | `25`          | Refunds above this $ amount need human approval  |
+| `REFUND_MAX_PER_SHIPMENT_USD` | `200`         | Hard cap per refund                              |
+| `REFUND_DAILY_CIRCUIT_BREAKER` | `20`          | Daily circuit breaker                            |
 | `SLACK_CHANNEL`               | `#logistics-ops` |                                              |
 | `GOOGLE_MAPS_SERVER_KEY`      | _(empty)_     | Server key (no referrer restriction)             |
 | `VITE_GOOGLE_MAPS_BROWSER_KEY`| _(empty)_     | Referrer-restricted browser key                  |
@@ -183,3 +188,7 @@ production-grade payment-capture UI.
 
 Internal MVP — not for production use without further security review of the auth
 and audit-log boundaries.
+
+## Author
+
+**Shamoon Abbas**, AI Engineer · [LinkedIn](https://www.linkedin.com/in/shamoon-abbas) · [GitHub](https://github.com/Maher-Shamoon)
